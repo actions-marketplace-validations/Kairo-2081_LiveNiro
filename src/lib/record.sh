@@ -86,6 +86,9 @@ encode_tour() {
   while IFS=$'\t' read -r idx title start end; do
     # Clamp to the recording (ffmpeg started a moment before the clock, so ends can overshoot a little).
     end="$(awk -v e="$end" -v t="$total" 'BEGIN { printf "%.2f", (e > t ? t : e) }')"
+    # End a quarter second early: cutting exactly at the next scene's start caught that scene's
+    # first frame (the menu's GIF ended on the leaderboard), a flash at every loop of the GIF.
+    end="$(awk -v s="$start" -v e="$end" 'BEGIN { t = e - 0.25; printf "%.2f", (t - s >= 1 ? t : e) }')"
     len="$(awk -v s="$start" -v e="$end" 'BEGIN { printf "%.2f", e - s }')"
     if awk -v l="$len" 'BEGIN { exit !(l < 0.5) }'; then warn "Scene '$title' is shorter than half a second; skipped."; continue; fi
     base="$(printf '%s-%02d-%s' "$name" "$idx" "$(slugify "$title")")"
@@ -114,7 +117,9 @@ encode_tour() {
     if [ -n "$font" ]; then
       draw+="${draw:+,}drawtext=fontfile=${font}:textfile=${LN_TMP}/title-${idx}.txt:fontsize=h/20:fontcolor=white"
       # shellcheck disable=SC2089  # the quotes are for ffmpeg's filter parser, not the shell
-      draw+=":box=1:boxcolor=black@0.6:boxborderw=14:x=24:y=h-text_h-28:enable='between(t,${at},${at}+2.5)'"
+      # Shown for 2.5 s, or until the scene ends if it is shorter: a short scene's card used to
+      # overlap the next one's ("3 · Dashboard" drawn over "2 · Join the demo").
+      draw+=":box=1:boxcolor=black@0.6:boxborderw=14:x=24:y=h-text_h-28:enable='between(t,${at},$(awk -v a="$at" -v n="$next" 'BEGIN { e = a + 2.5; if (e > n - 0.05) e = n - 0.05; printf "%.3f", e }'))'"
     fi
     at="$next"
   done <"$scenes"

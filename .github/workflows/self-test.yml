@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      gallery:
+        description: "Fixtures whose new recordings replace docs/media/stacks/<fixture>.gif on this branch, comma-separated (e.g. tauri-hello,flutter-counter)"
+        default: ""
 
 jobs:
   pygame:
@@ -38,55 +42,72 @@ jobs:
         with:
           path: projects/bounce-classic
           name: bounce-classic
+          # Bounce Classic v2: the menu screens, then levels from four of its eight worlds.
+          # Later levels are reached by writing data/save.txt and pressing Continue after a restart.
           scenes: |
             ## Main menu
-            wait 2.5
+            wait 3
 
-            ## Leaderboard
-            click 1000 338
+            ## Levels
+            click 1025 224
             wait 3
             key c
 
+            ## Leaderboard
+            click 1025 320
+            wait 2.5
+            key c
+
             ## Help
-            click 1000 465
+            click 1025 416
             wait 3
+            key c
 
             ## Level 1
             restart
-            click 1000 80
+            click 1025 128
             move 1278 718
             hold Right 2.5
-            key Up
+            hold Up 0.3
             hold Right 2
-            key Up
+            hold Up 0.3
             hold Right 2
 
-            ## Level 2
-            sh printf '2 0 65 100 100' > saved.txt
+            ## Level 21
+            sh mkdir -p data && printf '21 3 0' > data/save.txt
             restart
-            click 1000 213
+            click 1025 128
             move 1278 718
             hold Right 2
-            key Up
+            hold Up 0.3
             hold Right 2.5
 
-            ## Level 3
-            sh printf '3 0 65 100 200' > saved.txt
+            ## Level 45
+            sh mkdir -p data && printf '45 3 0' > data/save.txt
             restart
-            click 1000 213
+            click 1025 128
             move 1278 718
             hold Right 2
-            key Up
+            hold Up 0.3
+            hold Right 2.5
+
+            ## Level 75
+            sh mkdir -p data && printf '75 3 0' > data/save.txt
+            restart
+            click 1025 128
+            move 1278 718
+            hold Right 2
+            hold Up 0.3
             hold Right 2.5
           readme: ""
           commit: "false"
       - name: Check the tour
         shell: bash
         run: |
-          test "${{ steps.tour.outputs.scenes }}" = "6" || { echo "Expected 6 scenes, got '${{ steps.tour.outputs.scenes }}'"; exit 1; }
+          test "${{ steps.tour.outputs.scenes }}" = "8" || { echo "Expected 8 scenes, got '${{ steps.tour.outputs.scenes }}'"; exit 1; }
           ls -la .liveniro
           test -s .liveniro/bounce-classic-tour.mp4
-          test "$(ffprobe -v error -show_chapters -of csv=p=0 .liveniro/bounce-classic-tour.mp4 | wc -l)" = "6"
+          test "$(ffprobe -v error -show_chapters -of csv=p=0 .liveniro/bounce-classic-tour.mp4 | wc -l)" = "8"
 
   javafx:
     name: JavaFX (LibraryManager)
@@ -117,3 +138,493 @@ jobs:
             wait 4
           readme: ""
           commit: "false"
+
+  stacks:
+    name: ${{ matrix.fixture }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - fixture: sfml-cmake
+            stack: cpp
+            actions: |
+              wait 0.5
+              hold Right 1.5
+              hold Up 1
+              hold Left 1.5
+          - fixture: sdl2-make
+            stack: cpp
+            actions: |
+              wait 0.5
+              hold Left 1.2
+              hold Right 2
+          - fixture: raylib-plain
+            stack: cpp
+            mode: window
+            actions: |
+              wait 1
+              hold space 1.5
+          # raylib from CMake (FetchContent, like raylib's templates), Python, Rust and Go.
+          - fixture: raylib-cmake
+            stack: cpp
+            mode: window
+            actions: |
+              wait 1
+              hold Right 1
+              hold space 1.5
+          - fixture: raylib-python
+            stack: python
+            mode: window
+            actions: |
+              wait 1
+              hold Right 1
+              hold space 1.5
+          - fixture: raylib-rust
+            stack: rust
+            mode: window
+            actions: |
+              wait 1
+              hold Left 1.5
+              hold Right 1.5
+          - fixture: raylib-go
+            stack: go
+            mode: window
+            actions: |
+              wait 1
+              hold Left 1.5
+              hold Right 1.5
+          - fixture: qt-widgets
+            stack: cpp
+            actions: |
+              wait 0.5
+              click 250 86
+              type Ship LiveNiro v0.3
+              key Return
+              wait 1.5
+          - fixture: swing-plain
+            stack: java
+            actions: |
+              wait 0.8
+              click 60 365
+              wait 0.6
+              click 60 365
+              wait 0.6
+              click 60 365
+              wait 1
+          - fixture: tkinter-app
+            stack: python
+            actions: |
+              wait 0.5
+              type Atomic Habits
+              key Return
+              wait 1.5
+          - fixture: web-static
+            stack: web
+            min_scenes: 3
+          - fixture: web-postgres
+            stack: web
+            min_scenes: 2
+            scenes: |
+              ## Guestbook in Postgres
+              wait 2
+              ## Sign it
+              fill #name Raian
+              click text=Sign
+              wait 2
+          - fixture: compose-app
+            stack: compose
+            min_scenes: 2
+          - fixture: web-flask
+            stack: web
+            min_scenes: 3
+            scenes: |
+              ## Dashboard
+              wait 2
+              ## Add a task
+              click text=Tasks
+              fill #task Ship LiveNiro v0.4
+              click #add
+              wait 2
+              ## About
+              click text=About
+              wait 2
+          - fixture: web-vite
+            stack: web
+            actions: |
+              wait 1
+              click #inc
+              click #inc
+              click #inc
+              wait 1.5
+          - fixture: term-c
+            stack: cpp
+            actions: |
+              wait 1
+              type 2
+              key Return
+              type 500
+              key Return
+              wait 1
+              type 1
+              key Return
+              wait 1.5
+          - fixture: term-python
+            stack: python
+            actions: |
+              wait 1
+              type Raian
+              key Return
+              type central processing unit
+              key Return
+              type queue
+              key Return
+              type 1024
+              key Return
+              wait 1.5
+          - fixture: rust-macroquad
+            stack: rust
+            actions: |
+              wait 0.5
+              hold Left 1.5
+              hold Right 2
+          - fixture: go-ebiten
+            stack: go
+            actions: |
+              wait 0.5
+              hold Left 1.5
+              hold Right 2
+          - fixture: dotnet-console
+            stack: dotnet
+            actions: |
+              wait 2
+              type list
+              key Return
+              type add Record the LiveNiro demo
+              key Return
+              type done 1
+              key Return
+              type list
+              key Return
+              wait 1.5
+          - fixture: electron-hello
+            stack: electron
+            actions: |
+              wait 1
+              type Electron works on CI
+              key Tab
+              key Return
+              wait 1.5
+          - fixture: tauri-hello
+            stack: tauri
+            actions: |
+              wait 1
+              type Tauri works on CI
+              key Return
+              wait 1.5
+          - fixture: flutter-counter
+            stack: flutter
+            actions: |
+              wait 1.5
+              key Up
+              key Up
+              key Up
+              wait 1.5
+          - fixture: kotlin-compose
+            stack: kotlin
+            # AWT windows only take keys once clicked (no window manager gives them focus).
+            actions: |
+              wait 2
+              click 450 378
+              wait 0.6
+              click 450 378
+              wait 0.6
+              key Up
+              wait 1.5
+          - fixture: godot-4
+            stack: godot
+            actions: |
+              wait 1
+              hold Left 1.5
+              hold Right 2
+    steps:
+      - uses: actions/checkout@v4
+      - id: demo
+        uses: ./
+        with:
+          path: test/fixtures/${{ matrix.fixture }}
+          name: ${{ matrix.fixture }}
+          duration: "7"
+          actions: ${{ matrix.actions }}
+          scenes: ${{ matrix.scenes }}
+          readme: ""
+          commit: "false"
+      - name: Check the detected stack
+        shell: bash
+        run: |
+          test "${{ steps.demo.outputs.stack }}" = "${{ matrix.stack }}" \
+            || { echo "Expected stack ${{ matrix.stack }}, got '${{ steps.demo.outputs.stack }}'"; exit 1; }
+          # A game must open its own window, not be mistaken for a console program.
+          if [ -n "${{ matrix.mode }}" ]; then
+            test "${{ steps.demo.outputs.mode }}" = "${{ matrix.mode }}" \
+              || { echo "Expected a ${{ matrix.mode }} recording, got '${{ steps.demo.outputs.mode }}'"; exit 1; }
+          fi
+          if [ -n "${{ matrix.min_scenes }}" ]; then
+            test "${{ steps.demo.outputs.scenes }}" -ge "${{ matrix.min_scenes }}" \
+              || { echo "Expected at least ${{ matrix.min_scenes }} scenes, got '${{ steps.demo.outputs.scenes }}'"; exit 1; }
+          fi
+          test -s "${{ steps.demo.outputs.gif }}"
+          # Not a blank window: the last frame must show something (text, shapes), not one flat colour.
+          ffmpeg -v error -i "${{ steps.demo.outputs.gif }}" -vf scale=160:90,format=gray -f rawvideo - | python3 -c '
+          import sys, statistics
+          data = sys.stdin.buffer.read(); last = data[-160 * 90:]
+          shades, spread = len(set(last)), statistics.pstdev(last)
+          print(f"last frame: {shades} shades of grey, spread {spread:.1f}")
+          assert shades >= 8 and spread >= 4, "the recording looks blank"'
+
+  # `expect text=...`: the script waits for real on-screen text (OCR) and fails the run when it never shows.
+  expect:
+    name: expect text= (tkinter-app)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          path: test/fixtures/tkinter-app
+          name: tkinter-expect
+          duration: "8"
+          actions: |
+            expect text="Reading list"
+            type Atomic Habits
+            key Return
+            expect text="Atomic Habits" 10
+          readme: ""
+          commit: "false"
+      - id: expect-fail
+        continue-on-error: true
+        uses: ./
+        with:
+          path: test/fixtures/tkinter-app
+          name: tkinter-expect-fail
+          duration: "4"
+          actions: |
+            expect text=ThisIsNotOnScreen 2
+          readme: ""
+          commit: "false"
+      # A typo in an 'expect' line must fail the run too, not quietly turn the check off.
+      - id: expect-typo
+        continue-on-error: true
+        uses: ./
+        with:
+          path: test/fixtures/tkinter-app
+          name: tkinter-expect-typo
+          duration: "4"
+          actions: |
+            expect Reading list
+          readme: ""
+          commit: "false"
+      - name: Check the bad expect and the typo both failed as they should
+        if: always()
+        run: |
+          [ "${{ steps.expect-fail.outcome }}" = "failure" ] || { echo "expected the bad expect step to fail"; exit 1; }
+          [ "${{ steps.expect-typo.outcome }}" = "failure" ] || { echo "expected the malformed expect step to fail"; exit 1; }
+
+  # Run live: build the session image, start the real launcher, open a project through it, and
+  # check that the stream comes up behind a password and the allowlist turns other repos away.
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the session image
+        run: docker build -q -f live/Dockerfile -t liveniro-live .
+      - name: Start the launcher
+        run: |
+          LIVE_ALLOW="${{ github.repository }},Kairo-2081/bounce-classic" LIVE_IMAGE=liveniro-live LIVE_TIMEOUT=180 \
+            nohup python3 live/launcher.py >launcher.log 2>&1 &
+          for _ in $(seq 1 20); do curl -sf localhost:8080/healthz && break; sleep 1; done
+      - name: Health check answers HEAD and cross-origin requests
+        run: |
+          test "$(curl -s -I -o /dev/null -w '%{http_code}' localhost:8080/healthz)" = 200
+          curl -s -D - -o /dev/null localhost:8080/healthz | grep -qi '^access-control-allow-origin: \*'
+          test "$(curl -s -I -o /dev/null -w '%{http_code}' 'localhost:8080/run?repo=someone/else')" = 405
+      - name: Other repos are refused
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8080/run?repo=someone/else')" = 403
+      - name: Open the pygame fixture live
+        run: |
+          loc="$(curl -s -c jar.txt -o /dev/null -w '%{redirect_url}' 'localhost:8080/run?repo=${{ github.repository }}&path=test/fixtures/pygame-bouncer')"
+          sid="${loc##*/}"; test -n "$sid"
+          # opening the link again (a reload) returns to the same session, not a new one
+          again="$(curl -s -b jar.txt -o /dev/null -w '%{redirect_url}' 'localhost:8080/run?repo=${{ github.repository }}&path=test/fixtures/pygame-bouncer')"
+          test "${again##*/}" = "$sid"
+          echo "SID=$sid" >>"$GITHUB_ENV"
+          for _ in $(seq 1 180); do
+            state="$(curl -s "localhost:8080/api/$sid" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')"
+            echo "state: $state"
+            [ "$state" = ready ] && break
+            [ "$state" = ended ] && { docker logs "liveniro-live-$sid" || true; exit 1; }
+            sleep 5
+          done
+          test "$state" = ready
+          vnc="$(curl -s -o /dev/null -w '%{redirect_url}' "localhost:8080/s/$sid")"
+          echo "Visitors go to: ${vnc%%password=*}password=…"
+          curl -sf "${vnc%%\?*}" >/dev/null
+          # curl is not a phone, so the app is told it is watched on a desktop
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "liveniro-live-$sid" | grep -qx LN_VIEWER=desktop
+      - name: The stream comes through the launcher's one port
+        run: |
+          python3 - <<'PY'
+          import os, socket
+          sid = os.environ["SID"]
+          s = socket.create_connection(("127.0.0.1", 8080), timeout=10)
+          s.sendall((f"GET /s/{sid}/websockify?token=vnc HTTP/1.1\r\nHost: localhost:8080\r\nUpgrade: websocket\r\n"
+                     "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                     "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n").encode())
+          data = b""
+          while b"RFB 003" not in data:
+              chunk = s.recv(4096)
+              assert chunk, f"connection closed: {data[:200]!r}"
+              data += chunk
+          assert data.startswith(b"HTTP/1.1 101"), data[:100]
+          print("WebSocket upgraded and the VNC server answered through the launcher")
+          PY
+      - name: The sound channel streams audio
+        run: |
+          python3 - <<'PY'
+          import os, socket, time
+          sid = os.environ["SID"]
+          s = socket.create_connection(("127.0.0.1", 8080), timeout=10)
+          s.sendall((f"GET /s/{sid}/websockify?token=audio HTTP/1.1\r\nHost: localhost:8080\r\nUpgrade: websocket\r\n"
+                     "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                     "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n").encode())
+          data, end = b"", time.time() + 10
+          while len(data) < 20000 and time.time() < end:
+              chunk = s.recv(65536)
+              if not chunk:
+                  break
+              data += chunk
+          assert data.startswith(b"HTTP/1.1 101"), data[:100]
+          print(f"{len(data)} bytes of sound in {10 - (end - time.time()):.1f}s")
+          assert len(data) > 20000, "the sound channel sent too little"
+          PY
+      - name: The stream needs the session's password
+        run: |
+          docker exec "liveniro-live-$SID" python3 -c '
+          import socket
+          s = socket.create_connection(("127.0.0.1", 5900)); s.recv(12); s.send(b"RFB 003.008\n")
+          n = s.recv(1)[0]; types = list(s.recv(n)); print("security types", types)
+          assert types == [2], "VNC must ask for a password"'
+      - name: Open an iGraphics game live (needs packages the image doesn't ship)
+        run: |
+          # opened from a phone: the game is told so, and draws at half size to stream lighter
+          loc="$(curl -s -o /dev/null -A 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148' -w '%{redirect_url}' 'localhost:8080/run?repo=Kairo-2081/bounce-classic')"
+          sid="${loc##*/}"; test -n "$sid"
+          docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "liveniro-live-$sid" | grep -qx LN_VIEWER=phone
+          for _ in $(seq 1 120); do
+            state="$(curl -s "localhost:8080/api/$sid" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')"
+            [ "$state" = ready ] && break
+            [ "$state" = ended ] && { curl -s "localhost:8080/s/$sid" | sed 's/<[^>]*>//g' | tail -30; exit 1; }
+            sleep 5
+          done
+          echo "Bounce Classic: $state"
+          test "$state" = ready
+          # the project came through the repo's cached copy
+          docker exec "liveniro-live-$sid" test -d /root/.cache/liveniro/repo.git
+      - name: Screenshot the session
+        run: |
+          docker exec "liveniro-live-$SID" bash -c 'ffmpeg -loglevel error -f x11grab -i :99 -frames:v 1 /tmp/live.png'
+          docker cp "liveniro-live-$SID:/tmp/live.png" live.png
+      # Last: a second launcher clears the first one's sessions when it starts.
+      - name: HTTPS out of the box (LIVE_DOMAIN starts Caddy)
+        run: |
+          LIVE_ALLOW="${{ github.repository }}" LIVE_IMAGE=liveniro-live LIVE_TIMEOUT=180 LIVE_PORT=8081 LIVE_DOMAIN=localhost \
+            nohup python3 live/launcher.py >launcher-https.log 2>&1 &
+          for _ in $(seq 1 60); do curl -skf https://localhost/healthz && break; sleep 2; done
+          test "$(curl -sk https://localhost/healthz)" = ok
+          # the launcher itself now only listens on 127.0.0.1, and plain HTTP is sent to HTTPS
+          ! curl -sf -m 5 "http://$(hostname -I | awk '{print $1}'):8081/healthz"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/healthz)" = 308
+          loc="$(curl -sk -o /dev/null -w '%{redirect_url}' 'https://localhost/run?repo=${{ github.repository }}&path=test/fixtures/pygame-bouncer')"
+          sid="${loc##*/}"; test -n "$sid"
+          for _ in $(seq 1 120); do
+            state="$(curl -sk "https://localhost/api/$sid" | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"])')"
+            [ "$state" = ready ] && break
+            [ "$state" = ended ] && { tail -30 launcher-https.log; exit 1; }
+            sleep 5
+          done
+          test "$state" = ready
+          SID="$sid" python3 - <<'PY'
+          import os, socket, ssl
+          sid = os.environ["SID"]
+          ctx = ssl.create_default_context(); ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+          ctx.set_alpn_protocols(["http/1.1"])
+          s = ctx.wrap_socket(socket.create_connection(("127.0.0.1", 443), timeout=10), server_hostname="localhost")
+          s.sendall((f"GET /s/{sid}/websockify?token=vnc HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\n"
+                     "Connection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                     "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: binary\r\n\r\n").encode())
+          data = b""
+          while b"RFB 003" not in data:
+              chunk = s.recv(4096)
+              assert chunk, f"connection closed: {data[:200]!r}"
+              data += chunk
+          assert data.startswith(b"HTTP/1.1 101"), data[:100]
+          print("The stream comes through Caddy over HTTPS (wss://)")
+          PY
+      - if: always()
+        run: docker logs "liveniro-live-${SID:-none}" 2>&1 | tail -40; tail -20 launcher.log; tail -20 launcher-https.log 2>/dev/null; docker logs liveniro-caddy 2>&1 | tail -20 || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-session
+          path: live.png
+          if-no-files-found: ignore
+
+  # Run by hand: puts the fixtures' new recordings into the README's stack gallery, on the
+  # branch the run was started on, committed as whoever started it.
+  gallery:
+    name: Refresh the README gallery
+    if: github.event_name == 'workflow_dispatch' && inputs.gallery != ''
+    needs: stacks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: liveniro-*
+          path: recordings
+      - name: Commit the recordings
+        env:
+          WANT: ${{ inputs.gallery }}
+        run: |
+          IFS=, read -ra want <<<"$WANT"
+          for f in "${want[@]}"; do
+            f="$(echo "$f" | xargs)"
+            gif="$(find "recordings/liveniro-$f" -name "$f.gif" | head -1)"
+            [ -n "$gif" ] || { echo "No recording for $f"; exit 1; }
+            cp "$gif" "docs/media/stacks/$f.gif"
+            echo "$f: $(du -h "$gif" | cut -f1)"
+          done
+          git config user.name "${{ github.actor }}"
+          git config user.email "${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com"
+          git add docs/media/stacks
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "docs: refresh the gallery recordings ($WANT)"
+          git push
+
+  # One check to require in branch protection: it passes only when every test job above passed.
+  # New jobs belong in its 'needs' list, so protection never has to be edited by hand.
+  all-passed:
+    name: Self-test passed
+    if: always()
+    needs: [pygame, igraphics, javafx, stacks, expect, live]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check every test job
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' >/dev/null \
+            || { echo "::error::At least one test job did not pass."; exit 1; }

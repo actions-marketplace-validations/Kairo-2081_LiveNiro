@@ -1,0 +1,31 @@
+name: Live image
+
+# Publishes the "Run live" session image to GitHub Container Registry on every release tag.
+# Only full versions (v0.6.0): moving the v0 tag points at a commit that was already published.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: live/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/kairo-2081/liveniro-live:latest
+            ghcr.io/kairo-2081/liveniro-live:${{ github.ref_name }}

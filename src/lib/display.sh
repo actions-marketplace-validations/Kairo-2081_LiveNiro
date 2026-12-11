@@ -1,13 +1,34 @@
 # shellcheck shell=bash
 # Virtual screen (Xvfb) and window discovery.
 
+# xwininfo in a UTF-8 locale: in the default C locale it cannot print titles with characters
+# such as "·" or "é", and those windows then never match.
+xwi() { LC_ALL=C.UTF-8 xwininfo "$@"; }
+
 start_display() {
   local screen="$1" n
   for n in 99 98 97 96 95; do
     if [ ! -e "/tmp/.X11-unix/X$n" ] && [ ! -e "/tmp/.X$n-lock" ]; then break; fi
   done
   export DISPLAY=":$n"
-  Xvfb "$DISPLAY" -screen 0 "${screen}x24" -nolisten tcp >"$LN_TMP/xvfb.log" 2>&1 &
+  export LIVE_XVNC=0
+  if [ "${LN_LIVE:-0}" = 1 ] && [ "${LN_LIVE_XVNC:-1}" = 1 ] && live_have_xvnc; then
+    # Live mode: TigerVNC's Xvnc is the screen and the VNC server in one. It pushes frames as
+    # they change instead of waiting for the viewer to ask (x11vnc does), so a slow round trip
+    # no longer caps the frame rate: 22.8 vs 5.8 updates a second at 150 ms.
+    local sec=(-SecurityTypes None)
+    if [ -n "${LN_LIVE_PASSWORD:-}" ]; then
+      printf '%s\n' "$LN_LIVE_PASSWORD" | vncpasswd -f >"$LN_TMP/vncpass" 2>/dev/null \
+        || x11vnc -storepasswd "$LN_LIVE_PASSWORD" "$LN_TMP/vncpass" >/dev/null 2>&1
+      chmod 600 "$LN_TMP/vncpass"
+      sec=(-SecurityTypes VncAuth -PasswordFile "$LN_TMP/vncpass")
+    fi
+    Xvnc "$DISPLAY" -geometry "$screen" -depth 24 -rfbport 5900 -localhost -nolisten tcp \
+      -AlwaysShared -AcceptSetDesktopSize=0 "${sec[@]}" >"$LN_TMP/xvfb.log" 2>&1 &
+    export LIVE_XVNC=1
+  else
+    Xvfb "$DISPLAY" -screen 0 "${screen}x24" -nolisten tcp >"$LN_TMP/xvfb.log" 2>&1 &
+  fi
   XVFB_PID=$!
 
   for _ in $(seq 1 60); do
@@ -32,7 +53,7 @@ stop_display() {
 # window_box <id> : prints "x y w h", clipped to the screen, with even width/height (needed by H.264).
 window_box() {
   local info x y w h
-  info="$(xwininfo -id "$1" 2>/dev/null)" || return 1
+  info="$(xwi -id "$1" 2>/dev/null)" || return 1
   x="$(awk '/Absolute upper-left X/ {print $NF}' <<<"$info")"
   y="$(awk '/Absolute upper-left Y/ {print $NF}' <<<"$info")"
   w="$(awk '/^ *Width:/ {print $NF}' <<<"$info")"
@@ -49,10 +70,10 @@ window_box() {
 # (SDL, for one) when no window manager is running.
 list_windows() {
   local id name
-  xwininfo -root -children 2>/dev/null \
+  xwi -root -children 2>/dev/null \
     | grep -oE '^\s+0x[0-9a-f]+ ("[^"]*"|\(has no name\))' \
     | while read -r id name; do
-        if xwininfo -id "$id" 2>/dev/null | grep -q 'Map State: IsViewable'; then
+        if xwi -id "$id" 2>/dev/null | grep -q 'Map State: IsViewable'; then
           name="${name#\"}"; name="${name%\"}"
           printf '%s\t%s\n' "$id" "$name"
         fi
@@ -86,5 +107,5 @@ wait_for_window() {
 }
 
 window_name() {
-  xwininfo -id "$1" 2>/dev/null | sed -nE 's/^xwininfo: Window id: [^ ]+ "(.*)"$/\1/p'
+  xwi -id "$1" 2>/dev/null | sed -nE 's/^xwininfo: Window id: [^ ]+ "(.*)"$/\1/p'
 }
